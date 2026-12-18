@@ -19,7 +19,7 @@ ENTRYPOINT ["node"]
 CMD ["pipeline/build.js"]
 
 # ---------- static site ----------
-FROM nginxinc/nginx-unprivileged:1.27-alpine AS web
+FROM nginxinc/nginx-unprivileged:1.31-alpine AS web
 COPY deploy/nginx.conf /etc/nginx/conf.d/default.conf
 COPY site/ /usr/share/nginx/html/
 # nginx-unprivileged already runs as uid 101; stated explicitly so scanners and readers can see it.
