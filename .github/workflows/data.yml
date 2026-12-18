@@ -1,0 +1,89 @@
+name: Data refresh and deploy
+
+# Daily: spend the free API quota (resumable), rebuild players.json, deploy the site to GitHub Pages.
+# On push to main (site or pipeline changes): rebuild from the cached raw data and redeploy, no API calls.
+on:
+  schedule:
+    - cron: "30 0 * * *" # 00:30 UTC, just after API-Football resets the daily quota
+  workflow_dispatch:
+    inputs:
+      max_requests:
+        description: "Stop after this many API requests (empty = use today's remaining quota)"
+        required: false
+        default: ""
+  push:
+    branches: [main]
+    paths: ["site/**", "pipeline/**", ".github/workflows/data.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: data-and-pages # never run two loaders at once: they would share one quota
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    name: Fetch and build data
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # Raw API responses live in the Actions cache, not in git. Each run restores the newest copy.
+      - name: Restore raw data cache
+        uses: actions/cache/restore@v4
+        with:
+          path: data/raw
+          key: raw-${{ github.run_id }}
+          restore-keys: raw-
+
+      - name: Fetch from API-Football (quota-aware, resumable)
+        if: github.event_name != 'push'
+        env:
+          API_FOOTBALL_KEY: ${{ secrets.API_FOOTBALL_KEY }}
+          API_FOOTBALL_URL: ${{ vars.API_FOOTBALL_URL }}
+          MAX_REQUESTS: ${{ inputs.max_requests }}
+        run: |
+          # Input arrives via env and is validated, so it can't inject shell commands.
+          if [[ -n "$MAX_REQUESTS" ]]; then
+            [[ "$MAX_REQUESTS" =~ ^[0-9]+$ ]] || { echo "max_requests must be a number"; exit 1; }
+            node pipeline/fetch.js --max "$MAX_REQUESTS"
+          else
+            node pipeline/fetch.js
+          fi
+
+      - name: Save raw data cache
+        if: always() && github.event_name != 'push'
+        uses: actions/cache/save@v4
+        with:
+          path: data/raw
+          key: raw-${{ github.run_id }}
+
+      - run: npm test
+      - name: Build players.json
+        run: |
+          mkdir -p data/raw
+          node pipeline/build.js | tee build.log
+          { echo "### Data build"; echo '```'; cat build.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: refresh
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
