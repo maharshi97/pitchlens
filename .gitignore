@@ -1,0 +1,11 @@
+# Secrets: never commit
+.env
+.env.*
+
+# Raw API responses (cached in GitHub Actions, not in git) and generated data
+data/
+site/players.json
+
+node_modules/
+__pycache__/
+.DS_Store

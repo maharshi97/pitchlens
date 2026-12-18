@@ -1,0 +1,25 @@
+# Local run:
+#   docker compose up -d web                              -> http://localhost:8080
+#   docker compose run --rm pipeline pipeline/fetch.js    -> loads today's API quota into ./data/raw
+#   docker compose run --rm pipeline                      -> rebuilds ./site/players.json
+services:
+  web:
+    build: { context: ., target: web }
+    image: pitchlens-web:local
+    ports: ["8080:8080"]
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  pipeline:
+    build: { context: ., target: pipeline }
+    image: pitchlens-pipeline:local
+    env_file: [.env]          # API_FOOTBALL_KEY stays on your machine, never in the image
+    volumes:
+      - ./data/raw:/data/raw
+      - ./site:/data/site
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    profiles: [tools]

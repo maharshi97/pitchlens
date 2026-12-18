@@ -1,0 +1,14 @@
+{
+  "name": "pitchlens",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Position-aware player comparison for Europe's top five football leagues",
+  "license": "MIT",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "fetch": "node pipeline/fetch.js",
+    "build": "node pipeline/build.js",
+    "test": "node --test pipeline/*.test.js",
+    "check": "node --check pipeline/fetch.js && node --check pipeline/build.js && node --check site/app.js && node --check site/data.js"
+  }
+}
