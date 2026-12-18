@@ -4,7 +4,7 @@
 #   --target web      : serves the static site (nginx unprivileged, port 8080, security headers)
 
 # ---------- data pipeline ----------
-FROM node:22-alpine AS pipeline
+FROM node:25-alpine AS pipeline
 WORKDIR /app
 ENV NODE_ENV=production \
     RAW_DIR=/data/raw \
