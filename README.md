@@ -38,7 +38,7 @@ A full load of 5 leagues × 3 seasons is about 650 requests, roughly a week on t
 
 ## Run locally
 
-Needs Node 22. Put your key in `.env` (git-ignored):
+Needs Node 24. Put your key in `.env` (git-ignored):
 
 ```
 API_FOOTBALL_KEY=...
