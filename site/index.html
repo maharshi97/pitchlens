@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PitchLens player comparison</title>
-<meta name="claude:search" content="A prototype football analytics site for comparing players from Europe's top five leagues by position. Pick a position and role, choose up to ten players, overlay up to three on a percentile radar, and read small-multiple radars, a sortable percentile heatmap table, role-fit scores and similar players. Also has an interactive pitch guide explaining which metrics matter for each position, a scatter explorer and a metric glossary. Similar to FBref, DataMB or scouting radar tools; uses sample data.">
+<meta name="claude:search" content="A football analytics site for comparing real players from Europe's top five leagues by position group. Pick a group and role, search and choose up to ten players, overlay up to three on a percentile radar, and read small-multiple radars, a sortable percentile heatmap table, role-fit scores and similar players. Also has an interactive pitch guide explaining which metrics matter for each position, a scatter explorer and a metric glossary. Similar to FBref, DataMB or scouting radar tools.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
 <style>
@@ -107,6 +107,10 @@ svg text{fill:var(--ink);font-family:Barlow,sans-serif}
 .role p{margin:4px 0 8px;font-size:15px}
 .tags{display:flex;flex-wrap:wrap;gap:4px}
 .tags span{font-size:13px;padding:2px 8px;border-radius:999px;background:var(--bg);border:1px solid var(--line)}
+.tags span.have{border:2px solid var(--pitch);font-weight:600}
+:root[data-theme=dark] .tags span.have{border-color:#9fe3bd}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .tags span.have{border-color:#9fe3bd}}
+.slots>label input{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 10px;min-height:44px}
 ul.traps{padding-inline-start:20px;margin:8px 0}
 ul.traps li{margin-bottom:6px}
 .gl{display:grid;gap:0}
@@ -132,11 +136,15 @@ footer .wrap{padding-block:20px;display:flex;flex-wrap:wrap;gap:8px 24px;justify
       <a href="#glossary" id="n-glossary">Glossary</a>
     </nav>
   </div>
-  <p class="wrap note">Prototype with sample data: player names, clubs and numbers are generated, not real. Leagues: Premier League, La Liga, Serie A, Bundesliga, Ligue 1.</p>
+  <p class="wrap note" id="status" aria-live="polite">Loading player data…</p>
 </header>
 
 <main class="band">
   <div class="wrap">
+  <div id="empty" class="panel" hidden style="margin-top:28px">
+    <h2>Player data is on its way</h2>
+    <p>The data job loads a little more every day within the free API limit. Meanwhile, the <a href="#positions">position guide</a> and <a href="#glossary">glossary</a> work.</p>
+  </div>
 
   <section id="v-compare">
     <div class="bar-row">
@@ -148,7 +156,7 @@ footer .wrap{padding-block:20px;display:flex;flex-wrap:wrap;gap:8px 24px;justify
     </div>
     <div class="cmp">
       <div class="slots">
-        <label class="f"><span id="c-count">Players</span><select id="c-add"></select></label>
+        <label class="f"><span id="c-count">Players</span><input type="search" id="c-add" list="c-list" autocomplete="off" placeholder="Type a name or club"><datalist id="c-list"></datalist></label>
         <div class="chips"><button class="btn ghost" id="c-top">Top 10 for this role</button><button class="btn ghost" id="c-clear">Clear all</button></div>
         <p id="c-msg" class="warn" aria-live="polite" style="margin:0;min-height:1.2em"></p>
         <ol class="plist" id="slots"></ol>
@@ -156,7 +164,7 @@ footer .wrap{padding-block:20px;display:flex;flex-wrap:wrap;gap:8px 24px;justify
       <div class="panel">
         <div class="legend" id="c-legend"></div>
         <svg id="radar" role="img" aria-label="Percentile radar of the players chosen for overlay"></svg>
-        <p class="mute" style="margin:6px 0 0;font-size:14px">Overlay up to three players here with the Overlay button. Percentile against every player in the same position across all five leagues this season (100 = best). Lower-is-better metrics are flipped, so further out is always better.</p>
+        <p class="mute" style="margin:6px 0 0;font-size:14px">Overlay up to three players here with the Overlay button. Percentile against every player in the same position group and season with 900+ minutes, across all leagues loaded so far (100 = best). Lower-is-better metrics are flipped, so further out is always better.</p>
       </div>
     </div>
     <div class="focus" id="c-focus"></div>
@@ -170,7 +178,7 @@ footer .wrap{padding-block:20px;display:flex;flex-wrap:wrap;gap:8px 24px;justify
     <div class="scroll hmw"><table class="hm" id="c-table"></table></div>
     <div style="margin-top:28px">
       <h3 id="sim-h">Similar players</h3>
-      <p class="mute" style="margin:4px 0 8px;font-size:15px">Closest statistical profiles in the same position (cosine similarity across all position metrics).</p>
+      <p class="mute" style="margin:4px 0 8px;font-size:15px">Closest statistical profiles in the same position group (cosine similarity across all its metrics).</p>
       <div class="sim" id="sim"></div>
     </div>
   </section>
@@ -208,7 +216,7 @@ footer .wrap{padding-block:20px;display:flex;flex-wrap:wrap;gap:8px 24px;justify
 
   </div>
 </main>
-<footer class="band"><div class="wrap"><span>PitchLens prototype. Next step: replace the sample data with free sources for 2025-26 and 2026-27.</span><span>Per-90 numbers. Minimum minutes: 900 (2025-26), 450 (2026-27 so far).</span></div></footer>
+<footer class="band"><div class="wrap"><span>PitchLens. Data: API-Football (free plan), seasons 2022-23 to 2024-25. Personal, non-commercial project.</span><span>Per-90 numbers. Percentile pool: 900+ minutes, same position group and season.</span></div></footer>
 <div id="tip" role="tooltip"></div>
 <script src="data.js"></script>
 <script src="app.js"></script>

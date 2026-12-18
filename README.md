@@ -105,6 +105,6 @@ compose.yaml local run with hardened settings
 
 ## Status
 
-The comparison UI still runs on sample data in `site/data.js`. Next step: switch it to `players.json` with metric templates for the four position groups.
+The comparison UI runs on real data from `site/players.json`, using metric templates for the four position groups the API provides (GK, DEF, MID, ATT). The position guide also covers modern metrics (xG, progressive passes, pressures) that need event data; tags show which are available today.
 
 Data: API-Football. This is a personal, non-commercial project.
