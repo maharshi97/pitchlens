@@ -18,6 +18,7 @@ const TOPUP_SEASONS = [2024];       // squad lists are current squads, so only u
 const MAX_PAGE = 3;                 // free plan cap
 const GAP_MS = 7000;                // stays under 10 requests/minute
 const RESERVE = 2;
+const API_HOST = 'v3.football.api-sports.io';
 
 function loadEnv() {
   const f = path.join(ROOT, '.env');
@@ -28,8 +29,18 @@ function loadEnv() {
     }
   }
   if (!process.env.API_FOOTBALL_KEY) throw new Error('API_FOOTBALL_KEY is not set (environment or .env)');
-  return 'https://' + (process.env.API_FOOTBALL_URL || 'v3.football.api-sports.io').replace(/^https?:\/\//, '').replace(/\/$/, '');
+  const host = (process.env.API_FOOTBALL_URL || API_HOST).replace(/^https?:\/\//, '').replace(/\/$/, '');
+  // Only ever send the key to the real API host, whatever the config says.
+  if (host !== API_HOST) throw new Error(`API_FOOTBALL_URL must be ${API_HOST}`);
+  return 'https://' + API_HOST;
 }
+
+// IDs taken from saved responses go into request URLs and file names: accept positive integers only.
+const toId = v => {
+  const n = Number(v);
+  if (!Number.isSafeInteger(n) || n <= 0) throw new Error(`Unexpected id in API data: ${JSON.stringify(v)}`);
+  return n;
+};
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const read = f => JSON.parse(fs.readFileSync(f));
@@ -54,7 +65,8 @@ async function main() {
     return j;
   };
   const cached = async (f, url) => {
-    if (fs.existsSync(f)) return read(f);
+    // Read first and fall back to the API, instead of check-then-read (no race window).
+    try { return read(f); } catch (e) { if (e.code !== 'ENOENT') throw e; }
     const j = await call(url);
     fs.writeFileSync(f, JSON.stringify(j));
     return j;
@@ -72,7 +84,8 @@ async function main() {
     for (const s of SEASONS) for (const lg of Object.keys(LEAGUES)) {
       const tag = `${LEAGUES[lg]} ${s}-${String(s + 1).slice(2)}`;
       const teams = (await cached(path.join(RAW, `teams_${lg}_${s}.json`), `/teams?league=${lg}&season=${s}`)).response;
-      for (const { team } of teams) {
+      for (const { team: t } of teams) {
+        const team = { id: toId(t.id), name: String(t.name) };
         let total = 1;
         const seen = new Set();
         for (let p = 1; p <= Math.min(total, MAX_PAGE); p++) {
@@ -82,7 +95,7 @@ async function main() {
         }
         if (total > MAX_PAGE && TOPUP_SEASONS.includes(s)) {
           const squad = await cached(path.join(RAW, `squad_${team.id}.json`), `/players/squads?team=${team.id}`);
-          const missing = (squad.response[0] ? squad.response[0].players : []).map(x => x.id).filter(id => !seen.has(id));
+          const missing = (squad.response[0] ? squad.response[0].players : []).map(x => toId(x.id)).filter(id => !seen.has(id));
           for (const id of missing) await cached(path.join(RAW, `players_${lg}_${s}_t${team.id}_id${id}.json`), `/players?id=${id}&season=${s}`);
           toppedUp++;
         }
